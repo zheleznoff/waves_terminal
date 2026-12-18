@@ -2,7 +2,12 @@
 name = "waves_terminal"
 version = "0.1.0"
 edition = "2021"
-description = "Premium slow ASCII ocean tide animation flowing diagonally across the terminal"
+license = "MIT"
+description = "Slow, smooth ASCII ocean tide animation flowing across the terminal"
+repository = "https://github.com/zheleznoff/waves_terminal"
+readme = "README.md"
+keywords = ["ascii", "terminal", "waves", "cli", "animation"]
+categories = ["command-line-utilities"]
 
 [profile.release]
 opt-level = 3
