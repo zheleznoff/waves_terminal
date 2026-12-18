@@ -23,13 +23,13 @@ impl HudOverlay {
             return None;
         }
 
-        let phase_label = if paused { "пауза" } else { phase.label_ru() };
+        let phase_label = if paused { "paused" } else { phase.label() };
         let full = format!(
-            " ~ {} | {} | {:.1}x | [c] тема [b] фон [+/-] темп [space] пауза [h] скрыть [q] выход ",
+            " ~ {} | {} | {:.1}x | [c] theme [b] bg [+/-] speed [space] pause [h] hide [q] quit ",
             phase_label, palette_name, speed
         );
         let compact = format!(
-            " ~ {} | {} | [c] тема [+/-] темп [q] выход ",
+            " ~ {} | {} | [c] theme [+/-] speed [q] quit ",
             phase_label, palette_name
         );
         let tiny = format!(" ~ {} | [c] [q] ", phase_label);

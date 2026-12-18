@@ -161,32 +161,32 @@ pub fn print_palettes() {
 pub fn print_help() {
     println!(
         "\
-waves {} — медленная и плавная ASCII-анимация прилива и отлива
+waves {} — slow, smooth ASCII ocean tide animation for the terminal
 
-ИСПОЛЬЗОВАНИЕ:
-  waves [ОПЦИИ]
+USAGE:
+  waves [OPTIONS]
 
-ОПЦИИ:
-  -s, --speed <число>        Скорость течения времени (0.15 .. 4.0, по умолч. 1.0)
-  -p, --palette <имя>        Цветовая тема: aegean, moonlit, golden, ink
-      --tide-period <сек>    Длительность цикла прилива и отлива (6 .. 60, по умолч. 20)
-      --scale <число>        Масштаб волн (0.5 .. 2.5, по умолч. 1.0)
-      --foam <число>         Интенсивность пены (0.0 .. 2.0, по умолч. 1.0)
-      --fps <число>          Частота кадров (15 .. 120, по умолч. 60)
-  -t, --transparent          Прозрачный фон терминала (только символы)
-      --hud                  Всегда показывать строку состояния внизу
-      --no-hud               Полностью скрыть строку состояния при старте
-      --list-palettes        Показать список доступных тем
-  -V, --version              Показать версию
-  -h, --help                 Показать эту справку
+OPTIONS:
+  -s, --speed <num>          Playback speed multiplier (0.15 .. 4.0, default: 1.0)
+  -p, --palette <name>       Color palette: aegean, moonlit, golden, ink
+      --tide-period <secs>   Full flood/ebb tide cycle duration (6 .. 60, default: 20)
+      --scale <num>          Wave scale multiplier (0.5 .. 2.5, default: 1.0)
+      --foam <num>           Sea foam intensity (0.0 .. 2.0, default: 1.0)
+      --fps <num>            Target frame rate (15 .. 120, default: 60)
+  -t, --transparent          Use transparent terminal background (glyphs only)
+      --hud                  Always show the bottom status bar
+      --no-hud               Hide the initial status bar on startup
+      --list-palettes        List available color palettes
+  -V, --version              Print version information
+  -h, --help                 Print this help message
 
-УПРАВЛЕНИЕ ВНУТРИ:
-  c / 1-4                    Сменить палитру
-  b                          Переключить фон воды / прозрачный фон
-  + / - (или ↑ / ↓)          Плавно ускорить / замедлить течение (0 — сброс к 1.0x)
-  Space                      Пауза / продолжить
-  h                          Закрепить / скрыть строку состояния
-  q / Esc / Ctrl+C           Выход",
+CONTROLS:
+  c / 1-4                    Switch color palette
+  b                          Toggle ambient water background / transparent
+  + / - (or ↑ / ↓)           Adjust flow speed (0 resets to 1.0x)
+  Space                      Pause / resume
+  h                          Pin / hide status bar
+  q / Esc / Ctrl+C           Quit",
         env!("CARGO_PKG_VERSION")
     );
 }

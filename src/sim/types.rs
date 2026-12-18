@@ -36,12 +36,12 @@ pub enum TidePhase {
 }
 
 impl TidePhase {
-    pub fn label_ru(self) -> &'static str {
+    pub fn label(self) -> &'static str {
         match self {
-            TidePhase::Flood => "прилив",
-            TidePhase::High => "высокая вода",
-            TidePhase::Ebb => "отлив",
-            TidePhase::Low => "тихая вода",
+            TidePhase::Flood => "rising tide",
+            TidePhase::High => "high tide",
+            TidePhase::Ebb => "ebbing tide",
+            TidePhase::Low => "low tide",
         }
     }
 }
