@@ -9,6 +9,10 @@ readme = "README.md"
 keywords = ["ascii", "terminal", "waves", "cli", "animation"]
 categories = ["command-line-utilities"]
 
+[[bin]]
+name = "waves"
+path = "src/main.rs"
+
 [profile.release]
 opt-level = 3
 lto = true
