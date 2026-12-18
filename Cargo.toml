@@ -1,6 +1,6 @@
 [package]
 name = "waves_terminal"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 license = "MIT"
 description = "Slow, smooth ASCII ocean tide animation flowing across the terminal"

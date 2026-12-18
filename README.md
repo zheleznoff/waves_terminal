@@ -18,8 +18,8 @@ waves
 Download the archive for your platform from [Releases](https://github.com/zheleznoff/waves_terminal/releases), extract it, and move `waves` onto your `PATH` (for example `/usr/local/bin` or `~/.local/bin`):
 
 ```bash
-tar -xzf waves-v0.1.0-aarch64-apple-darwin.tar.gz
-sudo mv waves-v0.1.0-aarch64-apple-darwin/waves /usr/local/bin/
+tar -xzf waves-v0.2.0-aarch64-apple-darwin.tar.gz
+sudo mv waves-v0.2.0-aarch64-apple-darwin/waves /usr/local/bin/
 waves
 ```
 
@@ -91,7 +91,7 @@ waves --transparent --no-hud --speed=0.6
 Pushing a version tag (`v*`) triggers GitHub Actions to build and attach release archives for macOS (Apple Silicon & Intel) and Linux to GitHub Releases:
 
 ```bash
-git tag v0.1.0
+git tag v0.2.0
 git push origin main --tags
 ```
 
