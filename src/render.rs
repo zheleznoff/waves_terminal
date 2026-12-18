@@ -8,7 +8,7 @@ use crate::palette::{Palette, Rgb};
 use crate::sim::WaveSim;
 
 use hud::HudOverlay;
-use shader::shade_cell;
+use shader::{shade_cell, Lighting};
 
 pub struct RenderConfig {
     pub use_background: bool,
@@ -46,9 +46,11 @@ impl Renderer {
             w,
             h,
             sim.phase(),
+            sim.direction(),
             palette.name,
             cfg,
         );
+        let lighting = Lighting::for_direction(sim.direction());
 
         let mut last_fg: Option<Rgb> = None;
         let mut last_bg: Option<Option<Rgb>> = None;
@@ -58,7 +60,8 @@ impl Renderer {
             let is_hud_row = y + 1 == h && hud.is_some();
 
             for x in 0..w {
-                let mut shaded = shade_cell(cells[row_offset + x], palette, cfg.use_background);
+                let mut shaded =
+                    shade_cell(cells[row_offset + x], palette, &lighting, cfg.use_background);
 
                 if is_hud_row {
                     if let Some(ref overlay) = hud {

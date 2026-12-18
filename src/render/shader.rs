@@ -1,13 +1,37 @@
 use crate::palette::{Palette, Rgb};
-use crate::sim::{smoothstep, CellSample};
+use crate::sim::{smoothstep, CellSample, WaveDirection};
 
-const LIGHT_X: f32 = -0.52;
-const LIGHT_Y: f32 = -0.44;
-const LIGHT_Z: f32 = 0.732;
+#[derive(Debug, Clone, Copy)]
+pub struct Lighting {
+    light: (f32, f32, f32),
+    view: (f32, f32, f32),
+    half: (f32, f32, f32),
+}
 
-const VIEW_X: f32 = 0.22;
-const VIEW_Y: f32 = 0.22;
-const VIEW_Z: f32 = 0.95;
+impl Lighting {
+    pub fn for_direction(direction: WaveDirection) -> Self {
+        let (dx, dy) = direction.flow_vector();
+        let lx = -dx * 0.68;
+        let ly = -dy * 0.68;
+        let lz = 0.733;
+        let inv_l = 1.0 / (lx * lx + ly * ly + lz * lz).sqrt();
+        let light = (lx * inv_l, ly * inv_l, lz * inv_l);
+
+        let vx = dx * 0.30;
+        let vy = dy * 0.30;
+        let vz = 0.954;
+        let inv_v = 1.0 / (vx * vx + vy * vy + vz * vz).sqrt();
+        let view = (vx * inv_v, vy * inv_v, vz * inv_v);
+
+        let hx = light.0 + view.0;
+        let hy = light.1 + view.1;
+        let hz = light.2 + view.2;
+        let inv_h = 1.0 / (hx * hx + hy * hy + hz * hz).sqrt();
+        let half = (hx * inv_h, hy * inv_h, hz * inv_h);
+
+        Self { light, view, half }
+    }
+}
 
 #[derive(Debug, Clone, Copy)]
 pub struct ShadedCell {
@@ -17,24 +41,22 @@ pub struct ShadedCell {
 }
 
 #[inline]
-pub fn shade_cell(cell: CellSample, p: &Palette, use_bg: bool) -> ShadedCell {
+pub fn shade_cell(cell: CellSample, p: &Palette, light: &Lighting, use_bg: bool) -> ShadedCell {
     if cell.depth > 0.0 {
-        shade_water(cell, p, use_bg)
+        shade_water(cell, p, light, use_bg)
     } else {
-        shade_shore(cell, p, use_bg)
+        shade_shore(cell, p, light, use_bg)
     }
 }
 
 #[inline]
-fn shade_water(cell: CellSample, p: &Palette, use_bg: bool) -> ShadedCell {
-    let ndotl = (cell.nx * LIGHT_X + cell.ny * LIGHT_Y + cell.nz * LIGHT_Z).clamp(0.0, 1.0);
-    let ndotv = (cell.nx * VIEW_X + cell.ny * VIEW_Y + cell.nz * VIEW_Z).clamp(0.0, 1.0);
-
-    let hx = LIGHT_X + VIEW_X;
-    let hy = LIGHT_Y + VIEW_Y;
-    let hz = LIGHT_Z + VIEW_Z;
-    let inv_h = 1.0 / (hx * hx + hy * hy + hz * hz).sqrt();
-    let ndoth = (cell.nx * hx * inv_h + cell.ny * hy * inv_h + cell.nz * hz * inv_h).clamp(0.0, 1.0);
+fn shade_water(cell: CellSample, p: &Palette, light: &Lighting, use_bg: bool) -> ShadedCell {
+    let ndotl = (cell.nx * light.light.0 + cell.ny * light.light.1 + cell.nz * light.light.2)
+        .clamp(0.0, 1.0);
+    let ndotv = (cell.nx * light.view.0 + cell.ny * light.view.1 + cell.nz * light.view.2)
+        .clamp(0.0, 1.0);
+    let ndoth = (cell.nx * light.half.0 + cell.ny * light.half.1 + cell.nz * light.half.2)
+        .clamp(0.0, 1.0);
 
     let diffuse = ndotl.powf(1.45);
     let fresnel = (1.0 - ndotv).powf(2.6);
@@ -116,7 +138,7 @@ fn shade_water(cell: CellSample, p: &Palette, use_bg: bool) -> ShadedCell {
 }
 
 #[inline]
-fn shade_shore(cell: CellSample, p: &Palette, use_bg: bool) -> ShadedCell {
+fn shade_shore(cell: CellSample, p: &Palette, light: &Lighting, use_bg: bool) -> ShadedCell {
     let wet = cell.wetness.clamp(0.0, 1.0);
     let shore_bg = p.bg_dry_sand.lerp(p.bg_wet_sand, wet.powf(1.2));
     let bg = if use_bg { Some(shore_bg) } else { None };
@@ -138,7 +160,8 @@ fn shade_shore(cell: CellSample, p: &Palette, use_bg: bool) -> ShadedCell {
     }
 
     if wet > 0.22 {
-        let ndotl = (cell.nx * LIGHT_X + cell.ny * LIGHT_Y + cell.nz * LIGHT_Z).clamp(0.0, 1.0);
+        let ndotl = (cell.nx * light.light.0 + cell.ny * light.light.1 + cell.nz * light.light.2)
+            .clamp(0.0, 1.0);
         let sheen = (wet * (0.50 + 0.50 * ndotl)).clamp(0.0, 1.0);
 
         let ch = if sheen > 0.76 && cell.grain > 0.58 {

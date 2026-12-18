@@ -3,7 +3,7 @@ mod physics;
 mod types;
 
 pub use noise::smoothstep;
-pub use types::{CellSample, SimParams, TidePhase};
+pub use types::{CellSample, SimParams, TidePhase, WaveDirection};
 
 pub struct WaveSim {
     width: usize,
@@ -42,6 +42,14 @@ impl WaveSim {
             sim.step(0.08);
         }
         sim
+    }
+
+    pub fn direction(&self) -> WaveDirection {
+        self.params.direction
+    }
+
+    pub fn set_direction(&mut self, direction: WaveDirection) {
+        self.params.direction = direction;
     }
 
     pub fn resize(&mut self, new_w: usize, new_h: usize) {
@@ -105,11 +113,38 @@ mod tests {
     use super::*;
 
     #[test]
-    fn water_flows_from_top_left_to_bottom_right() {
-        let sim = WaveSim::new(60, 20);
-        let top_left = sim.cells()[0];
-        let bottom_right = sim.cells()[sim.cells().len() - 1];
-        assert!(top_left.depth > bottom_right.depth);
+    fn all_eight_directions_flow_from_source_toward_opposite_side() {
+        let w = 60;
+        let h = 20;
+        let sample_at = |sim: &WaveSim, x: usize, y: usize| sim.cells()[y * w + x].depth;
+
+        let checks = [
+            (WaveDirection::TopLeftToBottomRight, (0, 0), (w - 1, h - 1)),
+            (WaveDirection::TopRightToBottomLeft, (w - 1, 0), (0, h - 1)),
+            (WaveDirection::BottomRightToTopLeft, (w - 1, h - 1), (0, 0)),
+            (WaveDirection::BottomLeftToTopRight, (0, h - 1), (w - 1, 0)),
+            (WaveDirection::LeftToRight, (0, h / 2), (w - 1, h / 2)),
+            (WaveDirection::RightToLeft, (w - 1, h / 2), (0, h / 2)),
+            (WaveDirection::TopToBottom, (w / 2, 0), (w / 2, h - 1)),
+            (WaveDirection::BottomToTop, (w / 2, h - 1), (w / 2, 0)),
+        ];
+
+        for (dir, (sx, sy), (tx, ty)) in checks {
+            let params = SimParams {
+                direction: dir,
+                ..SimParams::default()
+            };
+            let sim = WaveSim::with_params(w, h, params);
+            assert!(
+                sample_at(&sim, sx, sy) > sample_at(&sim, tx, ty),
+                "direction {:?} should be deeper at source ({},{}) than target ({},{})",
+                dir,
+                sx,
+                sy,
+                tx,
+                ty
+            );
+        }
     }
 
     #[test]

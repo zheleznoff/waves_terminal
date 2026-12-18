@@ -1,7 +1,7 @@
-use std::f32::consts::{FRAC_1_SQRT_2, TAU};
+use std::f32::consts::TAU;
 
 use super::noise::{fbm2, grad_noise2, hash2, sea_octave, smoothstep};
-use super::{CellSample, WaveSim};
+use super::{CellSample, WaveDirection, WaveSim};
 
 const TERMINAL_CHAR_ASPECT: f32 = 0.48;
 
@@ -47,6 +47,8 @@ impl WaveSim {
         let diag_span = ((w as f32 * TERMINAL_CHAR_ASPECT).hypot(h as f32)).max(14.0);
         let world_scale = (3.8 / diag_span.powf(0.55)) * self.params.wave_scale.clamp(0.5, 2.5);
         let foam_gain = self.params.foam_intensity.clamp(0.0, 2.0);
+        let direction = self.params.direction;
+        let (dir_x, dir_y) = direction.flow_vector();
 
         for y in 0..h {
             let ny = (y as f32 + 0.5) * inv_h;
@@ -56,33 +58,28 @@ impl WaveSim {
                 let nx = (x as f32 + 0.5) * inv_w;
                 let wx = x as f32 * TERMINAL_CHAR_ASPECT * world_scale;
 
-                let rx = nx + 0.24;
-                let ry = ny + 0.24;
-                let radial = (rx.hypot(ry) - 0.3394) / 1.415;
-                let diag = 0.5 * (nx + ny);
-                let coast_progress = (radial * 0.65 + diag * 0.35).clamp(0.0, 1.25);
+                let (coast_progress, crest_param) = coastal_coords(direction, nx, ny);
 
-                let angle = ry.atan2(rx);
-                let shore_curve_a = 0.050 * (angle * 3.2 + t * 0.16).sin()
-                    + 0.028 * (angle * 6.4 - t * 0.21 + 1.1).sin()
-                    + 0.055 * (fbm2(angle * 2.4, t * 0.09) - 0.5);
+                let shore_curve_a = 0.050 * (crest_param * 3.2 + t * 0.16).sin()
+                    + 0.028 * (crest_param * 6.4 - t * 0.21 + 1.1).sin()
+                    + 0.055 * (fbm2(crest_param * 2.4, t * 0.09) - 0.5);
 
-                let shore_curve_b = 0.044 * (angle * 3.8 - t * 0.18 + 2.4).sin()
-                    + 0.042 * (fbm2(angle * 2.8 + 9.2, t * 0.12) - 0.5);
+                let shore_curve_b = 0.044 * (crest_param * 3.8 - t * 0.18 + 2.4).sin()
+                    + 0.042 * (fbm2(crest_param * 2.8 + 9.2, t * 0.12) - 0.5);
 
                 let depth_a = (shore_base_a + shore_curve_a) - coast_progress;
                 let depth_b = (shore_base_b + shore_curve_b) - coast_progress;
                 let depth = depth_a.max(depth_b);
 
-                let ocean_h = sample_ocean_height(wx, wy, t);
+                let ocean_h = sample_ocean_height(wx, wy, dir_x, dir_y, t);
                 let swell_damp = smoothstep(-0.04, 0.24, depth);
                 let surface_h = ocean_h * (0.18 + 0.82 * swell_damp);
 
                 let idx = y * w + x;
                 self.heights[idx] = surface_h;
 
-                let flow_x = wx - t * 0.22 * FRAC_1_SQRT_2;
-                let flow_y = wy - t * 0.22 * FRAC_1_SQRT_2;
+                let flow_x = wx - t * 0.22 * dir_x;
+                let flow_y = wy - t * 0.22 * dir_y;
                 let f1 = grad_noise2(flow_x * 2.3, flow_y * 2.3);
                 let f2 = grad_noise2(flow_x * 4.7 + 7.3, flow_y * 4.7 - 3.1);
                 let lace_ridge = 1.0 - (f1 * 2.0 - 1.0).abs();
@@ -182,10 +179,44 @@ impl WaveSim {
 }
 
 #[inline]
-fn sample_ocean_height(wx: f32, wy: f32, t: f32) -> f32 {
+fn coastal_coords(direction: WaveDirection, nx: f32, ny: f32) -> (f32, f32) {
+    match direction {
+        WaveDirection::TopLeftToBottomRight => corner_coords(nx, ny),
+        WaveDirection::TopRightToBottomLeft => corner_coords(1.0 - nx, ny),
+        WaveDirection::BottomRightToTopLeft => corner_coords(1.0 - nx, 1.0 - ny),
+        WaveDirection::BottomLeftToTopRight => corner_coords(nx, 1.0 - ny),
+        WaveDirection::LeftToRight => edge_coords(nx, ny),
+        WaveDirection::RightToLeft => edge_coords(1.0 - nx, ny),
+        WaveDirection::TopToBottom => edge_coords(ny, nx),
+        WaveDirection::BottomToTop => edge_coords(1.0 - ny, nx),
+    }
+}
+
+#[inline]
+fn corner_coords(mx: f32, my: f32) -> (f32, f32) {
+    let rx = mx + 0.24;
+    let ry = my + 0.24;
+    let radial = (rx.hypot(ry) - 0.3394) / 1.415;
+    let diag = 0.5 * (mx + my);
+    let progress = (radial * 0.65 + diag * 0.35).clamp(0.0, 1.25);
+    let crest_param = ry.atan2(rx);
+    (progress, crest_param)
+}
+
+#[inline]
+fn edge_coords(along: f32, across: f32) -> (f32, f32) {
+    let centered = (across - 0.5) * 2.0;
+    let gentle_bow = 0.06 * centered * centered;
+    let progress = (along + gentle_bow).clamp(0.0, 1.25);
+    let crest_param = across * 1.55;
+    (progress, crest_param)
+}
+
+#[inline]
+fn sample_ocean_height(wx: f32, wy: f32, dir_x: f32, dir_y: f32, t: f32) -> f32 {
     let drift = t * 0.34;
-    let flow_x = wx - drift * FRAC_1_SQRT_2;
-    let flow_y = wy - drift * FRAC_1_SQRT_2;
+    let flow_x = wx - drift * dir_x;
+    let flow_y = wy - drift * dir_y;
 
     let mut px = flow_x * 0.46;
     let mut py = flow_y * 0.46;
@@ -211,9 +242,9 @@ fn sample_ocean_height(wx: f32, wy: f32, t: f32) -> f32 {
 
     let seascape = h / norm;
 
-    let u = (wx + wy) * FRAC_1_SQRT_2;
-    let v = (wx - wy) * FRAC_1_SQRT_2;
-    let warp = (fbm2(wx * 0.20 - t * 0.04, wy * 0.20 + t * 0.03) - 0.5) * 1.4;
+    let u = wx * dir_x + wy * dir_y;
+    let v = -wx * dir_y + wy * dir_x;
+    let warp = (fbm2(wx * 0.20 - t * 0.04 * dir_x, wy * 0.20 - t * 0.04 * dir_y) - 0.5) * 1.4;
     let long_swell = (0.5 + 0.5 * (u * 0.85 - t * 0.55 + warp + 0.35 * (v * 0.45).sin()).sin())
         .powf(1.4);
 
