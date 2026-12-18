@@ -44,6 +44,7 @@ waves [OPTIONS]
 | `--foam <num>` | `1.0` | Sea foam intensity (`0.0 .. 2.0`) |
 | `--fps <num>` | `60` | Target frame rate (`15 .. 120`) |
 | `-t, --transparent` | off | Transparent terminal background (glyphs only) |
+| `-k, --keep-awake` | off | Prevent display sleep / idle lock while running (`--caffeine` alias; uses `caffeinate` on macOS and `systemd-inhibit` on Linux) |
 | `--hud` | auto | Always display the bottom status bar |
 | `--no-hud` | auto | Hide the initial status bar on startup |
 | `--list-palettes` | — | Print available color palettes |
@@ -53,7 +54,7 @@ waves [OPTIONS]
 ### Examples
 ```bash
 waves --speed 0.7 --palette golden
-waves --palette moonlit --tide-period 28 --foam 0.8
+waves --keep-awake --palette moonlit --tide-period 28
 waves --transparent --no-hud --speed=0.6
 ```
 

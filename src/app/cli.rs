@@ -14,6 +14,7 @@ pub struct AppConfig {
     pub speed: f32,
     pub fps: u32,
     pub use_background: bool,
+    pub keep_awake: bool,
     pub hud_mode: HudMode,
     pub sim_params: SimParams,
     pub snapshot_steps: Option<usize>,
@@ -27,6 +28,7 @@ impl Default for AppConfig {
             speed: 1.0,
             fps: 60,
             use_background: true,
+            keep_awake: false,
             hud_mode: HudMode::Auto,
             sim_params: SimParams::default(),
             snapshot_steps: None,
@@ -113,6 +115,9 @@ where
             "-t" | "--transparent" => {
                 cfg.use_background = false;
             }
+            "-k" | "--keep-awake" | "--caffeine" => {
+                cfg.keep_awake = true;
+            }
             "--hud" => {
                 cfg.hud_mode = HudMode::Always;
             }
@@ -174,6 +179,7 @@ OPTIONS:
       --foam <num>           Sea foam intensity (0.0 .. 2.0, default: 1.0)
       --fps <num>            Target frame rate (15 .. 120, default: 60)
   -t, --transparent          Use transparent terminal background (glyphs only)
+  -k, --keep-awake           Prevent display sleep / idle lock while running (alias: --caffeine)
       --hud                  Always show the bottom status bar
       --no-hud               Hide the initial status bar on startup
       --list-palettes        List available color palettes
@@ -206,6 +212,7 @@ mod tests {
             "--foam",
             "0.6",
             "--transparent",
+            "--keep-awake",
             "--no-hud",
         ]
         .into_iter()
@@ -219,6 +226,7 @@ mod tests {
                 assert!((cfg.sim_params.wave_scale - 1.25).abs() < 1e-6);
                 assert!((cfg.sim_params.foam_intensity - 0.6).abs() < 1e-6);
                 assert!(!cfg.use_background);
+                assert!(cfg.keep_awake);
                 assert_eq!(cfg.hud_mode, HudMode::Hidden);
             }
             _ => panic!("expected Run"),

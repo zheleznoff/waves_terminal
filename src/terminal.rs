@@ -1,3 +1,4 @@
+mod awake;
 mod input;
 mod sys;
 
@@ -5,6 +6,7 @@ use std::io::{self, Write};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 
+pub use awake::KeepAwakeGuard;
 pub use input::InputEvent;
 
 static SAVED_STTY: Mutex<Option<String>> = Mutex::new(None);

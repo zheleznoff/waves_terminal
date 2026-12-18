@@ -2,6 +2,7 @@ use crate::palette::{Palette, Rgb};
 use crate::sim::TidePhase;
 
 use super::shader::ShadedCell;
+use super::RenderConfig;
 
 pub struct HudOverlay {
     chars: Vec<char>,
@@ -15,24 +16,23 @@ impl HudOverlay {
         height: usize,
         phase: TidePhase,
         palette_name: &str,
-        speed: f32,
-        paused: bool,
-        alpha: f32,
+        cfg: &RenderConfig,
     ) -> Option<Self> {
-        if alpha <= 0.02 || height < 5 || width < 28 {
+        if cfg.hud_alpha <= 0.02 || height < 5 || width < 28 {
             return None;
         }
 
-        let phase_label = if paused { "paused" } else { phase.label() };
+        let phase_label = if cfg.paused { "paused" } else { phase.label() };
+        let awake_tag = if cfg.keep_awake { " | awake" } else { "" };
         let full = format!(
-            " ~ {} | {} | {:.1}x | [c] theme [b] bg [+/-] speed [space] pause [h] hide [q] quit ",
-            phase_label, palette_name, speed
+            " ~ {} | {} | {:.1}x{} | [c] theme [b] bg [+/-] speed [space] pause [h] hide [q] quit ",
+            phase_label, palette_name, cfg.speed, awake_tag
         );
         let compact = format!(
-            " ~ {} | {} | [c] theme [+/-] speed [q] quit ",
-            phase_label, palette_name
+            " ~ {} | {}{} | [c] theme [+/-] speed [q] quit ",
+            phase_label, palette_name, awake_tag
         );
-        let tiny = format!(" ~ {} | [c] [q] ", phase_label);
+        let tiny = format!(" ~ {}{} | [c] [q] ", phase_label, awake_tag);
 
         let max_len = width.saturating_sub(2);
         let text = if full.chars().count() <= max_len {
@@ -51,7 +51,7 @@ impl HudOverlay {
         Some(Self {
             chars,
             start_x,
-            alpha: alpha.clamp(0.0, 1.0),
+            alpha: cfg.hud_alpha.clamp(0.0, 1.0),
         })
     }
 

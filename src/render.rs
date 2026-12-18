@@ -14,6 +14,7 @@ pub struct RenderConfig {
     pub use_background: bool,
     pub hud_alpha: f32,
     pub paused: bool,
+    pub keep_awake: bool,
     pub speed: f32,
 }
 
@@ -46,9 +47,7 @@ impl Renderer {
             h,
             sim.phase(),
             palette.name,
-            cfg.speed,
-            cfg.paused,
-            cfg.hud_alpha,
+            cfg,
         );
 
         let mut last_fg: Option<Rgb> = None;

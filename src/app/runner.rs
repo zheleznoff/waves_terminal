@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 use crate::palette::PALETTES;
 use crate::render::{RenderConfig, Renderer};
 use crate::sim::WaveSim;
-use crate::terminal::{InputEvent, TerminalGuard};
+use crate::terminal::{InputEvent, KeepAwakeGuard, TerminalGuard};
 
 use super::cli::{AppConfig, HudMode};
 
@@ -34,6 +34,7 @@ fn run_snapshot(cfg: &AppConfig, steps: usize) -> io::Result<()> {
             0.0
         },
         paused: false,
+        keep_awake: cfg.keep_awake,
         speed: cfg.speed,
     };
 
@@ -46,6 +47,15 @@ fn run_snapshot(cfg: &AppConfig, steps: usize) -> io::Result<()> {
 
 fn run_interactive(cfg: AppConfig) -> io::Result<()> {
     let term = TerminalGuard::enter()?;
+    let awake_guard = if cfg.keep_awake && term.is_tty() {
+        Some(KeepAwakeGuard::acquire())
+    } else {
+        None
+    };
+    let keep_awake_active = awake_guard
+        .as_ref()
+        .map(KeepAwakeGuard::is_active)
+        .unwrap_or(false);
     let (mut w, mut h) = term.size();
     let mut sim = WaveSim::with_params(w, h, cfg.sim_params);
     let mut renderer = Renderer::new();
@@ -86,6 +96,7 @@ fn run_interactive(cfg: AppConfig) -> io::Result<()> {
             use_background: state.use_background,
             hud_alpha: state.hud_alpha,
             paused: state.paused,
+            keep_awake: keep_awake_active,
             speed: state.speed,
         };
 
