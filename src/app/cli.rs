@@ -1,5 +1,5 @@
 use crate::palette::{find_palette_index, PALETTES};
-use crate::sim::SimParams;
+use crate::sim::{SimParams, WaveDirection};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HudMode {
@@ -42,6 +42,7 @@ pub enum CliAction {
     ShowHelp,
     ShowVersion,
     ListPalettes,
+    ListDirections,
 }
 
 pub fn parse_args<I>(args: I) -> Result<CliAction, String>
@@ -70,6 +71,16 @@ where
             "-h" | "--help" => return Ok(CliAction::ShowHelp),
             "-V" | "--version" => return Ok(CliAction::ShowVersion),
             "--list-palettes" => return Ok(CliAction::ListPalettes),
+            "--list-directions" => return Ok(CliAction::ListDirections),
+            "-d" | "--direction" | "--dir" => {
+                let val = take_val("--direction")?;
+                cfg.sim_params.direction = WaveDirection::parse(&val).ok_or_else(|| {
+                    format!(
+                        "Unknown direction '{}'. Use 1..8 or --list-directions.",
+                        val
+                    )
+                })?;
+            }
             "-p" | "--palette" => {
                 let val = take_val("--palette")?;
                 cfg.palette_idx = find_palette_index(&val).ok_or_else(|| {
@@ -163,6 +174,12 @@ pub fn print_palettes() {
     }
 }
 
+pub fn print_directions() {
+    for d in WaveDirection::ALL {
+        println!("{}  {:<6}  {}", d.index(), d.id(), d.description());
+    }
+}
+
 pub fn print_help() {
     println!(
         "\
@@ -174,6 +191,7 @@ USAGE:
 OPTIONS:
   -s, --speed <num>          Playback speed multiplier (0.15 .. 4.0, default: 1.0)
   -p, --palette <name>       Color palette: aegean, moonlit, golden, ink
+  -d, --direction <1-8|name> Wave flow direction index (1..8) or name (default: 1 / tl-br)
       --tide-period <secs>   Full flood/ebb tide cycle duration (6 .. 60, default: 20)
       --scale <num>          Wave scale multiplier (0.5 .. 2.5, default: 1.0)
       --foam <num>           Sea foam intensity (0.0 .. 2.0, default: 1.0)
@@ -183,11 +201,23 @@ OPTIONS:
       --hud                  Always show the bottom status bar
       --no-hud               Hide the initial status bar on startup
       --list-palettes        List available color palettes
+      --list-directions      List wave direction indices (1..8) and names
   -V, --version              Print version information
   -h, --help                 Print this help message
 
+DIRECTIONS (1..8):
+  1  tl-br   Top-Left -> Bottom-Right (default)
+  2  tr-bl   Top-Right -> Bottom-Left
+  3  br-tl   Bottom-Right -> Top-Left
+  4  bl-tr   Bottom-Left -> Top-Right
+  5  l-r     Left -> Right
+  6  r-l     Right -> Left
+  7  t-b     Top -> Bottom
+  8  b-t     Bottom -> Top
+
 CONTROLS:
   c / 1-4                    Switch color palette
+  d                          Cycle wave direction (1..8)
   b                          Toggle ambient water background / transparent
   + / - (or ↑ / ↓)           Adjust flow speed (0 resets to 1.0x)
   Space                      Pause / resume
@@ -234,7 +264,7 @@ mod tests {
     }
 
     #[test]
-    fn parses_version_and_list_palettes() {
+    fn parses_version_and_list_commands() {
         assert!(matches!(
             parse_args(["--version".to_string()]).unwrap(),
             CliAction::ShowVersion
@@ -243,6 +273,33 @@ mod tests {
             parse_args(["--list-palettes".to_string()]).unwrap(),
             CliAction::ListPalettes
         ));
+        assert!(matches!(
+            parse_args(["--list-directions".to_string()]).unwrap(),
+            CliAction::ListDirections
+        ));
+    }
+
+    #[test]
+    fn parses_direction_by_index_and_name() {
+        for (input, expected) in [
+            ("1", WaveDirection::TopLeftToBottomRight),
+            ("2", WaveDirection::TopRightToBottomLeft),
+            ("3", WaveDirection::BottomRightToTopLeft),
+            ("4", WaveDirection::BottomLeftToTopRight),
+            ("5", WaveDirection::LeftToRight),
+            ("6", WaveDirection::RightToLeft),
+            ("7", WaveDirection::TopToBottom),
+            ("8", WaveDirection::BottomToTop),
+            ("left", WaveDirection::LeftToRight),
+            ("b-t", WaveDirection::BottomToTop),
+        ] {
+            let args = vec!["-d".to_string(), input.to_string()];
+            match parse_args(args).unwrap() {
+                CliAction::Run(cfg) => assert_eq!(cfg.sim_params.direction, expected),
+                _ => panic!("expected Run"),
+            }
+        }
+        assert!(parse_args(vec!["-d".to_string(), "9".to_string()]).is_err());
     }
 
     #[test]

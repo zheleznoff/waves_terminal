@@ -1,5 +1,5 @@
 use crate::palette::{Palette, Rgb};
-use crate::sim::TidePhase;
+use crate::sim::{TidePhase, WaveDirection};
 
 use super::shader::ShadedCell;
 use super::RenderConfig;
@@ -15,6 +15,7 @@ impl HudOverlay {
         width: usize,
         height: usize,
         phase: TidePhase,
+        direction: WaveDirection,
         palette_name: &str,
         cfg: &RenderConfig,
     ) -> Option<Self> {
@@ -24,15 +25,16 @@ impl HudOverlay {
 
         let phase_label = if cfg.paused { "paused" } else { phase.label() };
         let awake_tag = if cfg.keep_awake { " | awake" } else { "" };
+        let dir_tag = format!("{}:{}", direction.index(), direction.id());
         let full = format!(
-            " ~ {} | {} | {:.1}x{} | [c] theme [b] bg [+/-] speed [space] pause [h] hide [q] quit ",
-            phase_label, palette_name, cfg.speed, awake_tag
+            " ~ {} | {} | {} | {:.1}x{} | [c] theme [d] dir [b] bg [+/-] speed [space] pause [h] hide [q] quit ",
+            phase_label, dir_tag, palette_name, cfg.speed, awake_tag
         );
         let compact = format!(
-            " ~ {} | {}{} | [c] theme [+/-] speed [q] quit ",
-            phase_label, palette_name, awake_tag
+            " ~ {} | {} | {}{} | [c] theme [d] dir [+/-] speed [q] quit ",
+            phase_label, dir_tag, palette_name, awake_tag
         );
-        let tiny = format!(" ~ {}{} | [c] [q] ", phase_label, awake_tag);
+        let tiny = format!(" ~ {} | {}{} | [c] [d] [q] ", phase_label, dir_tag, awake_tag);
 
         let max_len = width.saturating_sub(2);
         let text = if full.chars().count() <= max_len {

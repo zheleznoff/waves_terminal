@@ -4,6 +4,7 @@ pub enum InputEvent {
     TogglePause,
     NextPalette,
     SelectPalette(usize),
+    NextDirection,
     ToggleBackground,
     ToggleHud,
     SpeedUp,
@@ -25,6 +26,10 @@ pub fn parse_input_bytes(bytes: &[u8], out: &mut Vec<InputEvent>) {
             }
             b'c' | b'C' => {
                 out.push(InputEvent::NextPalette);
+                i += 1;
+            }
+            b'd' | b'D' => {
+                out.push(InputEvent::NextDirection);
                 i += 1;
             }
             b'1' => {

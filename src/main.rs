@@ -19,6 +19,10 @@ fn main() {
             app::print_palettes();
             return;
         }
+        Ok(CliAction::ListDirections) => {
+            app::print_directions();
+            return;
+        }
         Err(msg) => {
             eprintln!("Error: {}", msg);
             process::exit(1);

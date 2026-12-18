@@ -74,7 +74,7 @@ fn run_interactive(cfg: AppConfig) -> io::Result<()> {
         last_tick = now;
 
         for event in term.poll_input() {
-            if state.handle_event(event) {
+            if state.handle_event(event, &mut sim) {
                 return Ok(());
             }
         }
@@ -144,7 +144,7 @@ impl InteractiveState {
         }
     }
 
-    fn handle_event(&mut self, event: InputEvent) -> bool {
+    fn handle_event(&mut self, event: InputEvent, sim: &mut WaveSim) -> bool {
         match event {
             InputEvent::Quit => return true,
             InputEvent::TogglePause => {
@@ -160,6 +160,10 @@ impl InteractiveState {
                     self.palette_idx = idx;
                     self.hud_timer = 2.6;
                 }
+            }
+            InputEvent::NextDirection => {
+                sim.set_direction(sim.direction().next());
+                self.hud_timer = 2.6;
             }
             InputEvent::ToggleBackground => {
                 self.use_background = !self.use_background;
