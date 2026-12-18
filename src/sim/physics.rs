@@ -3,9 +3,6 @@ use std::f32::consts::{FRAC_1_SQRT_2, TAU};
 use super::noise::{fbm2, grad_noise2, hash2, sea_octave, smoothstep};
 use super::{CellSample, WaveSim};
 
-const PRIMARY_TIDE_PERIOD_SECS: f32 = 20.0;
-const MACRO_MOD_PERIOD_SECS: f32 = 56.0;
-const SECONDARY_SWASH_PERIOD_SECS: f32 = 12.0;
 const TERMINAL_CHAR_ASPECT: f32 = 0.48;
 
 impl WaveSim {
@@ -14,18 +11,22 @@ impl WaveSim {
         self.time += dt;
         let t = self.time;
 
-        let phase_a = (t * TAU) / PRIMARY_TIDE_PERIOD_SECS;
+        let primary_period = self.params.tide_period.clamp(6.0, 60.0);
+        let macro_period = primary_period * 2.8;
+        let secondary_period = primary_period * 0.6;
+
+        let phase_a = (t * TAU) / primary_period;
         let warped_a = phase_a + 0.25 * phase_a.sin();
         let tide_a = 0.5 - 0.5 * warped_a.cos();
 
-        let prev_phase_a = ((t - 0.05) * TAU) / PRIMARY_TIDE_PERIOD_SECS;
+        let prev_phase_a = ((t - 0.05) * TAU) / primary_period;
         let prev_warped_a = prev_phase_a + 0.25 * prev_phase_a.sin();
         let prev_tide_a = 0.5 - 0.5 * prev_warped_a.cos();
         let tide_velocity = (tide_a - prev_tide_a) / 0.05;
 
-        let macro_mod = 0.5 + 0.5 * ((t * TAU) / MACRO_MOD_PERIOD_SECS).sin();
+        let macro_mod = 0.5 + 0.5 * ((t * TAU) / macro_period).sin();
 
-        let phase_b = (t * TAU) / SECONDARY_SWASH_PERIOD_SECS + 2.3;
+        let phase_b = (t * TAU) / secondary_period + 2.3;
         let warped_b = phase_b + 0.22 * phase_b.sin();
         let tide_b = 0.5 - 0.5 * warped_b.cos();
         let vel_b = (warped_b.sin() * (1.0 + 0.22 * phase_b.cos())) * 0.5;
@@ -44,7 +45,8 @@ impl WaveSim {
         let inv_h = 1.0 / h as f32;
 
         let diag_span = ((w as f32 * TERMINAL_CHAR_ASPECT).hypot(h as f32)).max(14.0);
-        let world_scale = 3.8 / diag_span.powf(0.55);
+        let world_scale = (3.8 / diag_span.powf(0.55)) * self.params.wave_scale.clamp(0.5, 2.5);
+        let foam_gain = self.params.foam_intensity.clamp(0.0, 2.0);
 
         for y in 0..h {
             let ny = (y as f32 + 0.5) * inv_h;
@@ -131,10 +133,11 @@ impl WaveSim {
                     *trail = (*trail - dt * decay * (0.75 + 0.55 * (1.0 - lace))).max(0.0);
                 }
 
-                let foam = edge_a
+                let foam = (edge_a
                     .max(edge_b * 0.90)
                     .max(*trail * (0.55 + 0.45 * lace))
                     .max(whitecap)
+                    * foam_gain)
                     .clamp(0.0, 1.0);
 
                 self.cells[idx] = CellSample {

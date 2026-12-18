@@ -3,11 +3,12 @@ mod physics;
 mod types;
 
 pub use noise::smoothstep;
-pub use types::{CellSample, TidePhase};
+pub use types::{CellSample, SimParams, TidePhase};
 
 pub struct WaveSim {
     width: usize,
     height: usize,
+    params: SimParams,
     pub time: f32,
     pub tide_level: f32,
     pub tide_velocity: f32,
@@ -19,10 +20,15 @@ pub struct WaveSim {
 
 impl WaveSim {
     pub fn new(width: usize, height: usize) -> Self {
+        Self::with_params(width, height, SimParams::default())
+    }
+
+    pub fn with_params(width: usize, height: usize, params: SimParams) -> Self {
         let len = width * height;
         let mut sim = Self {
             width,
             height,
+            params,
             time: 0.0,
             tide_level: 0.5,
             tide_velocity: 0.0,

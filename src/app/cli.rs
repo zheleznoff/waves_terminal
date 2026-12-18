@@ -1,4 +1,12 @@
-use crate::palette::find_palette_index;
+use crate::palette::{find_palette_index, PALETTES};
+use crate::sim::SimParams;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HudMode {
+    Auto,
+    Always,
+    Hidden,
+}
 
 #[derive(Debug, Clone)]
 pub struct AppConfig {
@@ -6,7 +14,8 @@ pub struct AppConfig {
     pub speed: f32,
     pub fps: u32,
     pub use_background: bool,
-    pub hud_pinned: bool,
+    pub hud_mode: HudMode,
+    pub sim_params: SimParams,
     pub snapshot_steps: Option<usize>,
     pub snapshot_size: Option<(usize, usize)>,
 }
@@ -18,7 +27,8 @@ impl Default for AppConfig {
             speed: 1.0,
             fps: 60,
             use_background: true,
-            hud_pinned: false,
+            hud_mode: HudMode::Auto,
+            sim_params: SimParams::default(),
             snapshot_steps: None,
             snapshot_size: None,
         }
@@ -28,6 +38,8 @@ impl Default for AppConfig {
 pub enum CliAction {
     Run(AppConfig),
     ShowHelp,
+    ShowVersion,
+    ListPalettes,
 }
 
 pub fn parse_args<I>(args: I) -> Result<CliAction, String>
@@ -37,33 +49,64 @@ where
     let mut cfg = AppConfig::default();
     let mut iter = args.into_iter();
 
-    while let Some(arg) = iter.next() {
-        match arg.as_str() {
-            "-h" | "--help" => return Ok(CliAction::ShowHelp),
-            "-p" | "--palette" => {
-                let val = iter
+    while let Some(raw) = iter.next() {
+        let (flag, inline_val) = match raw.split_once('=') {
+            Some((f, v)) => (f.to_string(), Some(v.to_string())),
+            None => (raw, None),
+        };
+
+        let mut take_val = |name: &str| -> Result<String, String> {
+            match inline_val.clone() {
+                Some(v) if !v.is_empty() => Ok(v),
+                _ => iter
                     .next()
-                    .ok_or_else(|| "Missing value for --palette".to_string())?;
+                    .ok_or_else(|| format!("Missing value for {}", name)),
+            }
+        };
+
+        match flag.as_str() {
+            "-h" | "--help" => return Ok(CliAction::ShowHelp),
+            "-V" | "--version" => return Ok(CliAction::ShowVersion),
+            "--list-palettes" => return Ok(CliAction::ListPalettes),
+            "-p" | "--palette" => {
+                let val = take_val("--palette")?;
                 cfg.palette_idx = find_palette_index(&val).ok_or_else(|| {
                     format!(
-                        "Unknown palette '{}'. Available: aegean, moonlit, golden, ink",
+                        "Unknown palette '{}'. Use --list-palettes to see available themes.",
                         val
                     )
                 })?;
             }
             "-s" | "--speed" => {
-                let val = iter
-                    .next()
-                    .ok_or_else(|| "Missing value for --speed".to_string())?;
+                let val = take_val("--speed")?;
                 let parsed: f32 = val
                     .parse()
                     .map_err(|_| format!("Invalid speed '{}'", val))?;
                 cfg.speed = parsed.clamp(0.15, 4.0);
             }
+            "--tide-period" => {
+                let val = take_val("--tide-period")?;
+                let parsed: f32 = val
+                    .parse()
+                    .map_err(|_| format!("Invalid tide period '{}'", val))?;
+                cfg.sim_params.tide_period = parsed.clamp(6.0, 60.0);
+            }
+            "--scale" => {
+                let val = take_val("--scale")?;
+                let parsed: f32 = val
+                    .parse()
+                    .map_err(|_| format!("Invalid wave scale '{}'", val))?;
+                cfg.sim_params.wave_scale = parsed.clamp(0.5, 2.5);
+            }
+            "--foam" => {
+                let val = take_val("--foam")?;
+                let parsed: f32 = val
+                    .parse()
+                    .map_err(|_| format!("Invalid foam intensity '{}'", val))?;
+                cfg.sim_params.foam_intensity = parsed.clamp(0.0, 2.0);
+            }
             "--fps" => {
-                let val = iter
-                    .next()
-                    .ok_or_else(|| "Missing value for --fps".to_string())?;
+                let val = take_val("--fps")?;
                 let parsed: u32 = val.parse().map_err(|_| format!("Invalid fps '{}'", val))?;
                 cfg.fps = parsed.clamp(15, 120);
             }
@@ -71,19 +114,22 @@ where
                 cfg.use_background = false;
             }
             "--hud" => {
-                cfg.hud_pinned = true;
+                cfg.hud_mode = HudMode::Always;
+            }
+            "--no-hud" => {
+                cfg.hud_mode = HudMode::Hidden;
             }
             "--snapshot" => {
-                let val = iter.next().unwrap_or_else(|| "120".to_string());
+                let val = inline_val
+                    .or_else(|| iter.next())
+                    .unwrap_or_else(|| "120".to_string());
                 let steps: usize = val
                     .parse()
                     .map_err(|_| format!("Invalid snapshot steps '{}'", val))?;
                 cfg.snapshot_steps = Some(steps);
             }
             "--size" => {
-                let val = iter
-                    .next()
-                    .ok_or_else(|| "Missing value for --size (expected WxH)".to_string())?;
+                let val = take_val("--size")?;
                 let (ws, hs) = val.split_once('x').ok_or_else(|| {
                     "Invalid --size format (expected WxH, e.g. 100x32)".to_string()
                 })?;
@@ -102,29 +148,46 @@ where
     Ok(CliAction::Run(cfg))
 }
 
+pub fn print_version() {
+    println!("waves {}", env!("CARGO_PKG_VERSION"));
+}
+
+pub fn print_palettes() {
+    for p in PALETTES {
+        println!("{:<10} {}", p.id, p.name);
+    }
+}
+
 pub fn print_help() {
     println!(
         "\
-waves_terminal — премиальная плавная ASCII-анимация прилива и отлива
+waves {} — медленная и плавная ASCII-анимация прилива и отлива
 
 ИСПОЛЬЗОВАНИЕ:
-  waves_terminal [ОПЦИИ]
+  waves [ОПЦИИ]
 
 ОПЦИИ:
-  -p, --palette <имя>   Цветовая палитра: aegean (по умолч.), moonlit, golden, ink
-  -s, --speed <число>   Скорость течения времени (0.15 .. 4.0, по умолч. 1.0)
-      --fps <число>     Частота кадров (15 .. 120, по умолч. 60)
-  -t, --transparent     Прозрачный фон терминала (только цветные ASCII-символы)
-      --hud             Всегда показывать строку состояния внизу
-  -h, --help            Показать эту справку
+  -s, --speed <число>        Скорость течения времени (0.15 .. 4.0, по умолч. 1.0)
+  -p, --palette <имя>        Цветовая тема: aegean, moonlit, golden, ink
+      --tide-period <сек>    Длительность цикла прилива и отлива (6 .. 60, по умолч. 20)
+      --scale <число>        Масштаб волн (0.5 .. 2.5, по умолч. 1.0)
+      --foam <число>         Интенсивность пены (0.0 .. 2.0, по умолч. 1.0)
+      --fps <число>          Частота кадров (15 .. 120, по умолч. 60)
+  -t, --transparent          Прозрачный фон терминала (только символы)
+      --hud                  Всегда показывать строку состояния внизу
+      --no-hud               Полностью скрыть строку состояния при старте
+      --list-palettes        Показать список доступных тем
+  -V, --version              Показать версию
+  -h, --help                 Показать эту справку
 
-УПРАВЛЕНИЕ ВНУТРИ ПРИЛОЖЕНИЯ:
-  c / 1-4               Сменить палитру (Aegean / Moonlit / Golden / Ink)
-  b                     Переключить фон воды (глубокий градиент / прозрачный)
-  + / - (или ↑ / ↓)     Плавно ускорить / замедлить прилив (0 — сброс к 1.0x)
-  Space                 Пауза / продолжить
-  h                     Показать / скрыть строку состояния
-  q / Esc / Ctrl+C      Выход"
+УПРАВЛЕНИЕ ВНУТРИ:
+  c / 1-4                    Сменить палитру
+  b                          Переключить фон воды / прозрачный фон
+  + / - (или ↑ / ↓)          Плавно ускорить / замедлить течение (0 — сброс к 1.0x)
+  Space                      Пауза / продолжить
+  h                          Закрепить / скрыть строку состояния
+  q / Esc / Ctrl+C           Выход",
+        env!("CARGO_PKG_VERSION")
     );
 }
 
@@ -133,24 +196,45 @@ mod tests {
     use super::*;
 
     #[test]
-    fn parses_palette_speed_and_flags() {
-        let args = vec![
-            "--palette".to_string(),
-            "golden".to_string(),
-            "--speed".to_string(),
-            "1.5".to_string(),
-            "--transparent".to_string(),
-            "--hud".to_string(),
-        ];
+    fn parses_palette_speed_and_simulation_params() {
+        let args = [
+            "--palette=golden",
+            "--speed=0.75",
+            "--tide-period",
+            "30",
+            "--scale=1.25",
+            "--foam",
+            "0.6",
+            "--transparent",
+            "--no-hud",
+        ]
+        .into_iter()
+        .map(String::from);
+
         match parse_args(args).unwrap() {
             CliAction::Run(cfg) => {
                 assert_eq!(cfg.palette_idx, 2);
-                assert!((cfg.speed - 1.5).abs() < 1e-6);
+                assert!((cfg.speed - 0.75).abs() < 1e-6);
+                assert!((cfg.sim_params.tide_period - 30.0).abs() < 1e-6);
+                assert!((cfg.sim_params.wave_scale - 1.25).abs() < 1e-6);
+                assert!((cfg.sim_params.foam_intensity - 0.6).abs() < 1e-6);
                 assert!(!cfg.use_background);
-                assert!(cfg.hud_pinned);
+                assert_eq!(cfg.hud_mode, HudMode::Hidden);
             }
-            CliAction::ShowHelp => panic!("expected Run"),
+            _ => panic!("expected Run"),
         }
+    }
+
+    #[test]
+    fn parses_version_and_list_palettes() {
+        assert!(matches!(
+            parse_args(["--version".to_string()]).unwrap(),
+            CliAction::ShowVersion
+        ));
+        assert!(matches!(
+            parse_args(["--list-palettes".to_string()]).unwrap(),
+            CliAction::ListPalettes
+        ));
     }
 
     #[test]

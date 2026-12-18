@@ -7,7 +7,7 @@ use crate::render::{RenderConfig, Renderer};
 use crate::sim::WaveSim;
 use crate::terminal::{InputEvent, TerminalGuard};
 
-use super::cli::AppConfig;
+use super::cli::{AppConfig, HudMode};
 
 pub fn run(cfg: AppConfig) -> io::Result<()> {
     if let Some(steps) = cfg.snapshot_steps {
@@ -19,7 +19,7 @@ pub fn run(cfg: AppConfig) -> io::Result<()> {
 
 fn run_snapshot(cfg: &AppConfig, steps: usize) -> io::Result<()> {
     let (w, h) = cfg.snapshot_size.unwrap_or((90, 28));
-    let mut sim = WaveSim::new(w, h);
+    let mut sim = WaveSim::with_params(w, h, cfg.sim_params);
     for _ in 0..steps {
         sim.step(0.05 * cfg.speed);
     }
@@ -28,7 +28,11 @@ fn run_snapshot(cfg: &AppConfig, steps: usize) -> io::Result<()> {
     let mut renderer = Renderer::new();
     let render_cfg = RenderConfig {
         use_background: cfg.use_background,
-        hud_alpha: if cfg.hud_pinned { 1.0 } else { 0.0 },
+        hud_alpha: if cfg.hud_mode == HudMode::Always {
+            1.0
+        } else {
+            0.0
+        },
         paused: false,
         speed: cfg.speed,
     };
@@ -43,7 +47,7 @@ fn run_snapshot(cfg: &AppConfig, steps: usize) -> io::Result<()> {
 fn run_interactive(cfg: AppConfig) -> io::Result<()> {
     let term = TerminalGuard::enter()?;
     let (mut w, mut h) = term.size();
-    let mut sim = WaveSim::new(w, h);
+    let mut sim = WaveSim::with_params(w, h, cfg.sim_params);
     let mut renderer = Renderer::new();
 
     let mut state = InteractiveState::new(&cfg);
@@ -112,14 +116,20 @@ struct InteractiveState {
 
 impl InteractiveState {
     fn new(cfg: &AppConfig) -> Self {
+        let (hud_pinned, hud_timer, hud_alpha) = match cfg.hud_mode {
+            HudMode::Always => (true, 0.0, 1.0),
+            HudMode::Auto => (false, 4.5, 0.9),
+            HudMode::Hidden => (false, 0.0, 0.0),
+        };
+
         Self {
             palette_idx: cfg.palette_idx,
             speed: cfg.speed,
             use_background: cfg.use_background,
             paused: false,
-            hud_pinned: cfg.hud_pinned,
-            hud_timer: 4.5,
-            hud_alpha: if cfg.hud_pinned { 1.0 } else { 0.9 },
+            hud_pinned,
+            hud_timer,
+            hud_alpha,
         }
     }
 

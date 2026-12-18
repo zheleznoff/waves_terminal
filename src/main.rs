@@ -11,6 +11,14 @@ fn main() {
             app::print_help();
             return;
         }
+        Ok(CliAction::ShowVersion) => {
+            app::print_version();
+            return;
+        }
+        Ok(CliAction::ListPalettes) => {
+            app::print_palettes();
+            return;
+        }
         Err(msg) => {
             eprintln!("Error: {}", msg);
             process::exit(1);
